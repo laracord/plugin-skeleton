@@ -1,0 +1,46 @@
+{
+  "name": ":vendor_slug/:package_slug",
+  "description": ":package_description",
+  "type": "package",
+  "license": "MIT",
+  "authors": [
+    {
+      "name": ":author_name",
+      "email": "author@domain.com"
+    }
+  ],
+  "keywords": [
+    "laracord",
+    "discord"
+  ],
+  "support": {
+    "issues": "https://github.com/:vendor_slug/:package_slug/issues",
+    "source": "https://github.com/:vendor_slug/:package_slug"
+  },
+  "autoload": {
+    "psr-4": {
+      "VendorName\\Skeleton\\": "src/"
+    }
+  },
+  "require": {
+    "php": "^8.2"
+  },
+  "require-dev": {
+    "laravel/pint": "^1.14",
+    "laracord/framework": "dev-next"
+  },
+  "extra": {
+    "laracord": {
+      "providers": [
+        "VendorName\\Skeleton\\SkeletonServiceProvider"
+      ]
+    }
+  },
+  "config": {
+    "preferred-install": "dist",
+    "sort-packages": true,
+    "optimize-autoloader": true
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}

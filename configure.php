@@ -1,8 +1,8 @@
 #!/usr/bin/env php
 <?php
 
-$authorName = ask('Author name', run('git config user.name'));
-$authorEmail = ask('Author email', run('git config user.email'));
+$authorName = ask('Author name', run('git config user.name') ?: 'Author');
+$authorEmail = ask('Author email', run('git config user.email') ?: 'author@example.com');
 
 $remote = preg_split('#[:/]#', run('git config remote.origin.url'));
 $vendorName = ask('Vendor name', count($remote) > 1 ? $remote[count($remote) - 2] : $authorName);
@@ -39,7 +39,7 @@ $replacements = [
 ];
 
 foreach (files() as $file) {
-    $contents = preg_replace('/<!--delete-->.*<!--\/delete-->\n/s', '', file_get_contents($file));
+    $contents = preg_replace('/^[^\n]*<delete>.*<\/delete>[^\n]*\n/ms', '', file_get_contents($file));
 
     if ($file === __DIR__.'/composer.json') {
         $contents = strtr($contents, array_map(
@@ -129,6 +129,7 @@ function files(): array
     return [
         ...glob(__DIR__.'/*.json'),
         ...glob(__DIR__.'/*.md'),
+        ...glob(__DIR__.'/.github/workflows/*.yml'),
         ...glob(__DIR__.'/src/*.php'),
         ...glob(__DIR__.'/src/*/*.php'),
         ...glob(__DIR__.'/tests/*.php'),

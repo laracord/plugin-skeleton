@@ -1,4 +1,4 @@
-<!--delete-->
+<!-- <delete> -->
 # Laracord Plugin Skeleton
 
 A starting point for creating [Laracord](https://laracord.com) plugins.
@@ -11,7 +11,7 @@ To learn more about plugins, check out the [documentation](https://laracord.com/
 
 ---
 
-<!--/delete-->
+<!-- </delete> -->
 # :package_name
 
 :package_description

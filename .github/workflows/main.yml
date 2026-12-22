@@ -29,6 +29,12 @@ jobs:
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite
           coverage: none
 
+      # <delete>
+      - name: Create the plugin
+        if: hashFiles('configure.php') != ''
+        run: yes '' | php configure.php
+
+      # </delete>
       - name: Install Composer dependencies
         run: composer install --prefer-dist --no-interaction --no-progress
 

@@ -38,17 +38,18 @@ $replacements = [
     'skeleton' => $name,
 ];
 
+$jsonReplacements = array_map(
+    fn ($value) => substr(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 1, -1),
+    $replacements
+);
+
 foreach (files() as $file) {
     $contents = preg_replace('/^[^\n]*<delete>.*<\/delete>[^\n]*\n/ms', '', file_get_contents($file));
 
-    if ($file === __DIR__.'/composer.json') {
-        $contents = strtr($contents, array_map(
-            fn ($value) => substr(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 1, -1),
-            $replacements
-        ));
-    }
-
-    file_put_contents($file, strtr($contents, $replacements));
+    file_put_contents($file, strtr(
+        $contents,
+        str_ends_with($file, '.json') ? $jsonReplacements : $replacements
+    ));
 
     rename($file, str_replace('Skeleton', $className, $file));
 }

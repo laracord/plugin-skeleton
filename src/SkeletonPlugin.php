@@ -2,32 +2,19 @@
 
 namespace VendorName\Skeleton;
 
-use Laracord\Laracord;
 use Laracord\Contracts\Plugin;
+use Laracord\Laracord;
 use VendorName\Skeleton\Commands\SkeletonCommand;
 
 class SkeletonPlugin implements Plugin
 {
     /**
-     * Register the plugin.
+     * Register the plugin with the bot.
      */
     public function register(Laracord $bot): void
     {
-        $bot
-            ->registerCommands([
-                SkeletonCommand::class,
-            ])
-            ->registerSlashCommands([
-                //
-            ])
-            ->registerContextMenus([
-                //
-            ])
-            ->registerEvents([
-                //
-            ])
-            ->registerServices([
-                //
-            ]);
+        $bot->registerCommands([
+            SkeletonCommand::class,
+        ]);
     }
 }

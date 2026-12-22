@@ -1,235 +1,136 @@
 #!/usr/bin/env php
 <?php
 
-$gitName = run('git config user.name');
-$authorName = ask('Author name', $gitName);
+$authorName = ask('Author name', run('git config user.name'));
+$authorEmail = ask('Author email', run('git config user.email'));
 
-$gitEmail = run('git config user.email');
-$authorEmail = ask('Author email', $gitEmail);
+$remote = preg_split('#[:/]#', run('git config remote.origin.url'));
+$vendorName = ask('Vendor name', count($remote) > 1 ? $remote[count($remote) - 2] : $authorName);
+$vendorNamespace = ask('Vendor namespace', studly($vendorName));
 
-$usernameGuess = explode(':', run('git config remote.origin.url'))[1] ?? '';
-if ($usernameGuess !== '') {
-    $usernameGuess = dirname($usernameGuess);
-    $usernameGuess = basename($usernameGuess);
-}
-$authorUsername = ask('Author username', $usernameGuess);
+$packageName = ask('Package name', basename(__DIR__));
+$packageSlug = slug($packageName);
+$description = ask('Package description', 'A Laracord plugin.');
 
-$vendorName = ask('Vendor name', $authorUsername);
-$vendorSlug = slugify($vendorName);
-$vendorNamespace = str_replace('-', '', ucwords($vendorName));
-$vendorNamespace = ask('Vendor namespace', $vendorNamespace);
+$name = preg_replace('/^laracord-|-plugin$/', '', $packageSlug);
+$className = ask('Class name', studly($name));
 
-$currentDirectory = getcwd();
-$folderName = basename($currentDirectory);
+line();
+line('Author:    '.info("{$authorName} <{$authorEmail}>"));
+line('Package:   '.info(slug($vendorName)."/{$packageSlug}"));
+line('Plugin:    '.info("{$vendorNamespace}\\{$className}\\{$className}Plugin"));
+line();
 
-$packageName = ask('Package name', $folderName);
-$packageSlug = slugify($packageName);
-$packageSlugWithoutPrefix = removePrefix('laracord-', $packageSlug);
-
-$className = titleCase($packageName);
-$className = ask('Class name', $className);
-$variableName = lcfirst($className);
-$description = ask('Package description', "This is my package $packageSlug");
-
-writeln("\r");
-writeln('------');
-writeln("Author     : \e[0;36m$authorName ($authorUsername, $authorEmail)\e[0m");
-writeln("Vendor     : \e[0;36m$vendorName ($vendorSlug)\e[0m");
-writeln('Package    : ' . "\e[0;36m" . $packageSlug . ($description ? " <{$description}>" : '') . "\e[0m");
-writeln("Namespace  : \e[0;36m$vendorNamespace\\$className\e[0m");
-writeln("Class name : \e[0;36m$className\e[0m");
-writeln('------');
-writeln("\r");
-writeln('This script will replace the above values in all relevant files in the project directory.');
-writeln("\r");
-
-if (! confirm('Modify files?', true)) {
+if (! confirm('Create the plugin?')) {
     exit(1);
 }
 
-$files = (str_starts_with(strtoupper(PHP_OS), 'WIN') ? replaceForWindows() : replaceForAllOtherOSes());
+$replacements = [
+    ':author_name' => $authorName,
+    ':author_email' => $authorEmail,
+    ':vendor_name' => $vendorName,
+    ':vendor_slug' => slug($vendorName),
+    ':package_name' => $packageName,
+    ':package_slug' => $packageSlug,
+    ':package_description' => $description,
+    'VendorName' => $vendorNamespace,
+    'Skeleton' => $className,
+    'skeleton' => $name,
+];
 
-foreach ($files as $file) {
-    replaceInFile($file, [
-        ':author_name' => $authorName,
-        ':author_username' => $authorUsername,
-        'author@domain.com' => $authorEmail,
-        ':vendor_name' => $vendorName,
-        ':vendor_slug' => $vendorSlug,
-        'VendorName' => $vendorNamespace,
-        ':package_name' => $packageName,
-        ':package_slug' => $packageSlug,
-        ':package_slug_without_prefix' => $packageSlugWithoutPrefix,
-        'Skeleton' => $className,
-        'skeleton' => $packageSlug,
-        'migration_table_name' => titleSnake($packageSlug),
-        'variable' => $variableName,
-        ':package_description' => $description,
-    ]);
+foreach (files() as $file) {
+    $contents = preg_replace('/<!--delete-->.*<!--\/delete-->\n/s', '', file_get_contents($file));
 
-    match (true) {
-        str_contains($file, determineSeparator('src/SkeletonServiceProvider.php')) => rename($file, determineSeparator('./src/' . $className . 'ServiceProvider.php')),
-        str_contains($file, determineSeparator('src/SkeletonPlugin.php')) => rename($file, determineSeparator('./src/' . $className . 'Plugin.php')),
-        str_contains($file, determineSeparator('src/Commands/SkeletonCommand.php')) => rename($file, determineSeparator('./src/Commands/' . $className . 'Command.php')),
-        str_contains($file, determineSeparator('config/skeleton.php')) => rename($file, determineSeparator('./config/' . $packageSlugWithoutPrefix . '.php')),
-        str_contains($file, 'README.md') => removeTag($file, 'delete'),
-        default => [],
-    };
+    if ($file === __DIR__.'/composer.json') {
+        $contents = strtr($contents, array_map(
+            fn ($value) => substr(json_encode($value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 1, -1),
+            $replacements
+        ));
+    }
+
+    file_put_contents($file, strtr($contents, $replacements));
+
+    rename($file, str_replace('Skeleton', $className, $file));
 }
 
-confirm('Execute `composer install`?') && run('composer install');
+unlink(__FILE__);
 
-if (confirm('Let this script delete itself?', true)) {
-    unlink(__FILE__);
+if (confirm('Install the dependencies?')) {
+    passthru('composer install');
+    passthru('composer exec pint -- --quiet');
 }
 
+line();
+line('Your plugin is ready.');
+
+/**
+ * Ask a question.
+ */
 function ask(string $question, string $default = ''): string
 {
-    $def = $default ? "\e[0;33m ($default)" : '';
-    $answer = readline("\e[0;32m" . $question . $def . ": \e[0m");
+    $answer = readline($question.($default !== '' ? " [{$default}]" : '').': ');
 
-    if (! $answer) {
-        return $default;
-    }
-
-    return $answer;
+    return trim((string) $answer) ?: $default;
 }
 
-function confirm(string $question, bool $default = false): bool
+/**
+ * Ask for confirmation.
+ */
+function confirm(string $question): bool
 {
-    $answer = ask($question, ($default ? 'Y/n' : 'y/N'));
-
-    if (strtolower($answer) === 'y/n') {
-        return $default;
-    }
-
-    return strtolower($answer) === 'y';
+    return in_array(strtolower(ask("{$question} (yes/no)", 'yes')), ['y', 'yes']);
 }
 
-function writeln(string $line): void
+/**
+ * Write a line to the console.
+ */
+function line(string $line = ''): void
 {
-    echo $line . PHP_EOL;
+    echo $line.PHP_EOL;
 }
 
+/**
+ * Highlight the text.
+ */
+function info(string $text): string
+{
+    return "\e[32m{$text}\e[39m";
+}
+
+/**
+ * Run a command.
+ */
 function run(string $command): string
 {
     return trim((string) shell_exec($command));
 }
 
-function slugify(string $subject): string
+/**
+ * Convert the text to a slug.
+ */
+function slug(string $text): string
 {
-    return strtolower(trim(preg_replace('/[^A-Za-z0-9-]+/', '-', $subject), '-'));
+    return strtolower(trim(preg_replace('/[^A-Za-z0-9]+/', '-', $text), '-'));
 }
 
-function titleCase(string $subject): string
+/**
+ * Convert the text to studly case.
+ */
+function studly(string $text): string
 {
-    return str_replace(' ', '', ucwords(str_replace(['-', '_'], ' ', $subject)));
+    return str_replace(' ', '', ucwords(preg_replace('/[^A-Za-z0-9]+/', ' ', $text)));
 }
 
-function titleSnake(string $subject, string $replace = '_'): string
+/**
+ * Retrieve the files of the plugin.
+ */
+function files(): array
 {
-    return str_replace(['-', '_'], $replace, $subject);
-}
-
-function replaceInFile(string $file, array $replacements): void
-{
-    $contents = file_get_contents($file);
-
-    file_put_contents(
-        $file,
-        str_replace(
-            array_keys($replacements),
-            array_values($replacements),
-            $contents
-        )
-    );
-}
-
-function removePrefix(string $prefix, string $content): string
-{
-    if (str_starts_with($content, $prefix)) {
-        return substr($content, strlen($prefix));
-    }
-
-    return $content;
-}
-
-function removeComposerDeps(array $names, string $location): void
-{
-    $data = json_decode(file_get_contents(__DIR__ . '/composer.json'), true);
-
-    foreach ($data[$location] as $name => $version) {
-        if (in_array($name, $names, true)) {
-            unset($data[$location][$name]);
-        }
-    }
-
-    file_put_contents(__DIR__ . '/composer.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
-}
-
-function removeNpmDeps(array $names, string $location): void
-{
-    $data = json_decode(file_get_contents(__DIR__ . '/package.json'), true);
-
-    foreach ($data[$location] as $name => $version) {
-        if (in_array($name, $names, true)) {
-            unset($data[$location][$name]);
-        }
-    }
-
-    file_put_contents(__DIR__ . '/package.json', json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES |
-        JSON_UNESCAPED_UNICODE));
-}
-
-function removeTag(string $file, string $tag): void
-{
-    $contents = file_get_contents($file);
-
-    file_put_contents(
-        $file,
-        preg_replace('/<!--' . $tag . '-->.*<!--\/' . $tag . '-->/s', '', $contents) ?: $contents
-    );
-}
-
-function safeUnlink(string $filename): void
-{
-    if (file_exists($filename) && is_file($filename)) {
-        unlink($filename);
-    }
-}
-
-function determineSeparator(string $path): string
-{
-    return str_replace('/', DIRECTORY_SEPARATOR, $path);
-}
-
-function replaceForWindows(): array
-{
-    return preg_split('/\\r\\n|\\r|\\n/', run('dir /S /B * | findstr /v /i .git\ | findstr /v /i \\vendor\\ | findstr /v /i ' . basename(__FILE__) . ' | findstr /r /i /M /F:/ ":author :vendor :package VendorName skeleton migration_table_name vendor_name vendor_slug author@domain.com"'));
-}
-
-function replaceForAllOtherOSes(): array
-{
-    return explode(PHP_EOL, run('find ./* ./.github/* -name "vendor" -type d -prune \
-     -o -name "configure.php" -prune \
-     -o -type f -print0 | xargs -0 grep -E -r -l -i ":author|:vendor|:package|VendorName|skeleton|migration_table_name|vendor_name|vendor_slug|author@domain.com"'));
-}
-
-function removeDirectory($dir): void
-{
-    if (is_dir($dir)) {
-        $objects = scandir($dir);
-
-        foreach ($objects as $object) {
-            if ($object != '.' && $object != '..') {
-                if (filetype($dir . '/' . $object) == 'dir') {
-                    removeDirectory($dir . '/' . $object);
-                } else {
-                    unlink($dir . '/' . $object);
-                }
-            }
-        }
-
-        rmdir($dir);
-    }
+    return [
+        ...glob(__DIR__.'/*.json'),
+        ...glob(__DIR__.'/*.md'),
+        ...glob(__DIR__.'/src/*.php'),
+        ...glob(__DIR__.'/src/*/*.php'),
+        ...glob(__DIR__.'/tests/*.php'),
+    ];
 }

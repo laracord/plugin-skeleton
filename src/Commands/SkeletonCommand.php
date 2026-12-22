@@ -2,7 +2,6 @@
 
 namespace VendorName\Skeleton\Commands;
 
-use Discord\Builders\MessageBuilder;
 use Discord\Parts\Channel\Message;
 use Laracord\Commands\Command;
 
@@ -18,9 +17,9 @@ class SkeletonCommand extends Command
     /**
      * The command description.
      *
-     * @var string|null
+     * @var string
      */
-    protected $description = 'A skeleton command.';
+    protected $description = 'The Skeleton command.';
 
     /**
      * Handle the command.
@@ -28,8 +27,8 @@ class SkeletonCommand extends Command
     public function handle(Message $message, array $args): void
     {
         $this
-            ->message('Pong!')
-            ->title('Ping')
+            ->message('Hello world!')
+            ->title('Skeleton')
             ->reply($message);
     }
 }

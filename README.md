@@ -1,25 +1,45 @@
-# :package_description
-
 <!--delete-->
----
-This repo can be used to scaffold a Laracord plugin. Follow these steps to get started:
+# Laracord Plugin Skeleton
 
-1. Press the "Use this template" button at the top of this repo to create a new repo with the contents of this skeleton.
-2. Run "php ./configure.php" to run a script that will replace all placeholders throughout all the files.
+A starting point for creating [Laracord](https://laracord.com) plugins.
+
+1. Press the **Use this template** button to create a new repository.
+2. Clone your repository and run `php configure.php` to name your plugin.
 3. Make something great!
----
-<!--/delete-->
 
-This is where your description should go. Limit it to a paragraph or two. Consider adding a small example.
+To learn more about plugins, check out the [documentation](https://laracord.com/docs/3.x/plugins).
+
+---
+
+<!--/delete-->
+# :package_name
+
+:package_description
 
 ## Installation
 
-You can install the package via composer:
+Install the plugin using Composer:
 
 ```bash
 composer require :vendor_slug/:package_slug
 ```
 
+Then, register the plugin in your `BotServiceProvider`:
+
+```php
+use VendorName\Skeleton\SkeletonPlugin;
+
+return $bot->plugins([
+    new SkeletonPlugin,
+]);
+```
+
+## Testing
+
+```bash
+composer test
+```
+
 ## License
 
-:package_slug is provided under the [MIT License](LICENSE.md).
+:package_name is provided under the [MIT License](LICENSE.md).
